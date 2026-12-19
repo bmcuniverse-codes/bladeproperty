@@ -37,7 +37,7 @@ export default function Home() {
               <div className="location-field">
                 <label>LOCATION</label>
                 <div className="input-line"><span>⌖</span><input value={query} onChange={e => {setQuery(e.target.value); setShowSuggestions(true);}} onFocus={() => setShowSuggestions(true)} placeholder="City, neighbourhood or ZIP code" onKeyDown={e => {if(e.key === "Enter") window.location.href = searchUrl;}} /></div>
-                {showSuggestions && <div className="suggestions">{suggestions.length ? suggestions.map(s => <button key={s} onClick={() => {setQuery(s);setShowSuggestions(false);}}><span>⌖</span>{s}</button>) : <div className="no-suggestions">No matching demo locations. You can still search this term.</div>}</div>}
+                {showSuggestions && <div className="suggestions">{suggestions.length ? suggestions.map(s => <button key={s} onClick={() => {setQuery(s);setShowSuggestions(false);}}><span>⌖</span>{s}</button>) : <div className="no-suggestions">No locations matched. Try a nearby city or ZIP code.</div>}</div>}
               </div>
               <div className="audience-field"><label>LOOKING FOR</label><select value={audience} onChange={e => setAudience(e.target.value)}><option value="all">All homes</option><option value="student">Student housing</option><option value="general">General accommodation</option></select></div>
               <Link href={searchUrl} className="button button-accent search-button">Search homes <span>↗</span></Link>
@@ -68,6 +68,6 @@ export default function Home() {
         <div className="promise-items"><div><span className="promise-icon">⌖</span><h3>Find with confidence</h3><p>Explore clear property details, helpful filters and location information in one place.</p></div><div><span className="promise-icon">◷</span><h3>Know what's available</h3><p>See availability information and contact the property team about your preferred dates.</p></div><div><span className="promise-icon">♡</span><h3>People who care</h3><p>Our property management team is here to help you take the next step.</p></div></div>
       </section>
     </main>
-    <footer className="footer"><div className="footer-main"><Link href="/" className="brand brand-footer"><span className="brand-mark">P</span><span>property<span className="brand-light">hub</span></span></Link><p>Find a place to begin. Find a place to belong.</p><a href="mailto:hello@propertyhub.example">hello@propertyhub.example</a></div><div className="footer-bottom"><span>© 2026 PropertyHub. Demo brand — replace before launch.</span><span>Privacy · Terms · Fair Housing</span></div></footer>
+    <footer className="footer"><div className="footer-main"><Link href="/" className="brand brand-footer"><span className="brand-mark">P</span><span>property<span className="brand-light">hub</span></span></Link><p>Find a place to begin. Find a place to belong.</p><a href="mailto:hello@propertyhub.com">hello@propertyhub.com</a></div><div className="footer-bottom"><span>© 2026 PropertyHub. Built by Blade x BMC</span><span>Privacy · Terms · Fair Housing</span></div></footer>
   </>;
 }

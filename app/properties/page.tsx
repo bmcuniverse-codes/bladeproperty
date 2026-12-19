@@ -55,7 +55,7 @@ function ListingsContent() {
         {filtered.length ? <div className="property-grid listing-grid">{filtered.map(p=><PropertyCard key={p.id} property={p} saved={saved.includes(p.id)} onSave={toggleSave}/>)}</div> : <div className="empty-state"><span>⌕</span><h2>No properties found</h2><p>Try adjusting your filters or searching a nearby location.</p><button className="button button-dark" onClick={()=>{setMode("all");setAudience("all");setLocation("");setBeds("any");setBaths("any");setMaxPrice("any");setType("any");setAvailable(false);}}>Clear filters</button></div>}
       </section>
     </div>
-  </main><footer className="footer"><div className="footer-bottom"><span>© 2026 PropertyHub. Demo brand — replace before launch.</span><span>Privacy · Terms · Fair Housing</span></div></footer></>;
+  </main><footer className="footer"><div className="footer-bottom"><span>© 2026 PropertyHub.</span><span>Privacy · Terms · Fair Housing</span></div></footer></>;
 }
 
 export default function PropertiesPage() { return <Suspense fallback={<div className="loading">Loading properties…</div>}><ListingsContent/></Suspense>; }

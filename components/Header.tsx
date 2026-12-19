@@ -14,7 +14,7 @@ export default function Header() {
         <Link href="/properties?audience=student">Student housing</Link>
         <a href="#about">About us</a>
       </nav>
-      <div className="nav-actions"><Link href="/properties" className="nav-link">Explore homes</Link><a className="button button-dark button-small" href="mailto:hello@propertyhub.example">Contact us</a></div>
+      <div className="nav-actions"><Link href="/properties" className="nav-link">Explore homes</Link><a className="button button-dark button-small" href="mailto:hello@propertyhub.com">Contact us</a></div>
     </div>
   </header>;
 }
