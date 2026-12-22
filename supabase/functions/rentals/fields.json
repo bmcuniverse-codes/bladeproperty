@@ -1,0 +1,298 @@
+[
+  {
+    "id": "name",
+    "section": 0,
+    "label": "Full legal name",
+    "required": true,
+    "type": "text",
+    "options": []
+  },
+  {
+    "id": "q1",
+    "section": 0,
+    "label": "Former name",
+    "required": false,
+    "type": "text",
+    "options": []
+  },
+  {
+    "id": "q2",
+    "section": 0,
+    "label": "Date of birth",
+    "required": true,
+    "type": "date",
+    "options": []
+  },
+  {
+    "id": "q3",
+    "section": 0,
+    "label": "Mobile phone",
+    "required": true,
+    "type": "tel",
+    "options": []
+  },
+  {
+    "id": "q4",
+    "section": 0,
+    "label": "Emergency contact",
+    "required": true,
+    "type": "text",
+    "options": []
+  },
+  {
+    "id": "q5",
+    "section": 0,
+    "label": "Relationship to emergency contact",
+    "required": true,
+    "type": "text",
+    "options": []
+  },
+  {
+    "id": "q6",
+    "section": 0,
+    "label": "Emergency contact phone",
+    "required": true,
+    "type": "tel",
+    "options": []
+  },
+  {
+    "id": "q7",
+    "section": 1,
+    "label": "Total residents, including you",
+    "required": true,
+    "type": "select",
+    "options": ["1", "2", "3", "4", "5", "6+"]
+  },
+  {
+    "id": "q8",
+    "section": 1,
+    "label": "Other occupants and co-applicants",
+    "required": false,
+    "type": "text",
+    "options": []
+  },
+  {
+    "id": "q9",
+    "section": 1,
+    "label": "Lease length",
+    "required": true,
+    "type": "select",
+    "options": ["12 months", "6 months", "18 months", "24 months", "Flexible"]
+  },
+  {
+    "id": "q10",
+    "section": 1,
+    "label": "Furnishings",
+    "required": true,
+    "type": "select",
+    "options": ["No preference", "Furnished", "Unfurnished"]
+  },
+  {
+    "id": "q11",
+    "section": 1,
+    "label": "Monthly budget ($)",
+    "required": false,
+    "type": "number",
+    "options": []
+  },
+  {
+    "id": "q12",
+    "section": 1,
+    "label": "Pets and vehicles",
+    "required": false,
+    "type": "text",
+    "options": []
+  },
+  {
+    "id": "q13",
+    "section": 1,
+    "label": "Other requests",
+    "required": false,
+    "type": "text",
+    "options": []
+  },
+  {
+    "id": "q14",
+    "section": 2,
+    "label": "Current street address",
+    "required": true,
+    "type": "text",
+    "options": []
+  },
+  {
+    "id": "q15",
+    "section": 2,
+    "label": "City, state and ZIP",
+    "required": true,
+    "type": "text",
+    "options": []
+  },
+  {
+    "id": "q16",
+    "section": 2,
+    "label": "Current housing",
+    "required": true,
+    "type": "select",
+    "options": ["Rent", "Own", "Other"]
+  },
+  {
+    "id": "q17",
+    "section": 2,
+    "label": "Resident since",
+    "required": true,
+    "type": "date",
+    "options": []
+  },
+  {
+    "id": "q18",
+    "section": 2,
+    "label": "Monthly payment ($)",
+    "required": true,
+    "type": "number",
+    "options": []
+  },
+  {
+    "id": "q19",
+    "section": 2,
+    "label": "Manager or owner",
+    "required": false,
+    "type": "text",
+    "options": []
+  },
+  {
+    "id": "q20",
+    "section": 2,
+    "label": "Manager phone",
+    "required": false,
+    "type": "tel",
+    "options": []
+  },
+  {
+    "id": "q21",
+    "section": 2,
+    "label": "Reason for moving",
+    "required": true,
+    "type": "text",
+    "options": []
+  },
+  {
+    "id": "q22",
+    "section": 2,
+    "label": "Previous address and dates if here less than five years",
+    "required": false,
+    "type": "text",
+    "options": []
+  },
+  {
+    "id": "q23",
+    "section": 3,
+    "label": "Employer or income source",
+    "required": true,
+    "type": "text",
+    "options": []
+  },
+  {
+    "id": "q24",
+    "section": 3,
+    "label": "Position or income type",
+    "required": true,
+    "type": "text",
+    "options": []
+  },
+  {
+    "id": "q25",
+    "section": 3,
+    "label": "Start date",
+    "required": true,
+    "type": "date",
+    "options": []
+  },
+  {
+    "id": "q26",
+    "section": 3,
+    "label": "Gross monthly income ($)",
+    "required": true,
+    "type": "number",
+    "options": []
+  },
+  {
+    "id": "q27",
+    "section": 3,
+    "label": "Employer address",
+    "required": false,
+    "type": "text",
+    "options": []
+  },
+  {
+    "id": "q28",
+    "section": 3,
+    "label": "Supervisor and phone",
+    "required": false,
+    "type": "text",
+    "options": []
+  },
+  {
+    "id": "q29",
+    "section": 3,
+    "label": "Previous employer if employed here less than five years",
+    "required": false,
+    "type": "text",
+    "options": []
+  },
+  {
+    "id": "q30",
+    "section": 3,
+    "label": "Other income source and amount",
+    "required": false,
+    "type": "text",
+    "options": []
+  },
+  {
+    "id": "q31",
+    "section": 4,
+    "label": "Have you ever been evicted?",
+    "required": true,
+    "type": "select",
+    "options": ["No", "Yes"]
+  },
+  {
+    "id": "q32",
+    "section": 4,
+    "label": "Have you left a lease early without permission?",
+    "required": true,
+    "type": "select",
+    "options": ["No", "Yes"]
+  },
+  {
+    "id": "q33",
+    "section": 4,
+    "label": "Have you had rental debt or property damage claims?",
+    "required": true,
+    "type": "select",
+    "options": ["No", "Yes"]
+  },
+  {
+    "id": "q34",
+    "section": 4,
+    "label": "Background or credit explanation",
+    "required": false,
+    "type": "text",
+    "options": []
+  },
+  {
+    "id": "q35",
+    "section": 4,
+    "label": "Referral source",
+    "required": false,
+    "type": "text",
+    "options": []
+  },
+  {
+    "id": "ssn",
+    "label": "Social Security number (SSN)",
+    "section": 6,
+    "required": true,
+    "type": "password",
+    "options": []
+  }
+]

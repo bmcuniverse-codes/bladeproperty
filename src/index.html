@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'"
+    />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>PropertyHub — Rental Application</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="icons.js"></script>
+    <script defer src="supa.js"></script>
+    <script defer src="config.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body id="home">
+    <header>
+      <div class="wrap row">
+        <a class="logo" href="#home"
+          ><svg width="42" height="42" viewBox="0 0 42 42" fill="currentColor">
+            <path
+              d="M2 38V15L20 3v35h-6V14l-6 4v20zM23 3l17 12v23h-6V18l-5-4v24h-6z"
+            />
+            <path fill="#93b360" d="M14 26l6-4v16h-6z" /></svg
+          >property<span>hub</span></a
+        >
+        <nav>
+          <a href="#home" class="active">Home</a><a href="#how">How it works</a
+          ><a href="#why">Why rent with us</a><a href="#faq">FAQs</a>
+        </nav>
+        <button onclick="account()" id="login">
+          <i data-lucide="user-round"></i>Sign in</button
+        ><button
+          class="menu"
+          aria-label="Menu"
+          onclick="document.querySelector('nav').classList.toggle('open')"
+        >
+          <i data-lucide="menu"></i>
+        </button>
+      </div>
+    </header>
+    <main>
+      <section class="hero">
+        <div id="scene" class="scene"></div>
+        <div class="wrap lead">
+          <div class="over">Rental application</div>
+          <h1>A place to begin.<br /><em>A place to belong.</em></h1>
+          <p>
+            Tell us what you’re looking for and start your rental<br
+              class="wide"
+            />
+            application in a few simple steps.
+          </p>
+          <div id="slides">
+            <button aria-label="Apartment exterior" class="on"></button
+            ><button aria-label="Apartment interior"></button
+            ><button aria-label="Living space"></button>
+          </div>
+        </div>
+      </section>
+      <form method="post" id="prefs" class="wrap card">
+        <div id="preferences"></div>
+        <p id="intake" role="status" hidden>
+          Applications are currently closed. Please check back later.
+        </p>
+      </form>
+      <section class="wrap block" id="how">
+        <div class="over">The process</div>
+        <h2>How it works</h2>
+        <div class="grid" id="process"></div>
+      </section>
+      <section id="why">
+        <div class="wrap block split">
+          <img src="interior.jpg" alt="Sunlit modern home" />
+          <div>
+            <div class="over">PropertyHub</div>
+            <h2>Why rent with us?</h2>
+            <div id="benefits"></div>
+          </div>
+        </div>
+      </section>
+      <section id="faq" class="wrap block">
+        <div class="over">FAQs</div>
+        <h2>Frequently asked questions</h2>
+        <div id="questions"></div>
+      </section>
+    </main>
+    <footer>
+      <div class="wrap">
+        <div class="row">
+          <b>PropertyHub</b><a href="mailto:"></a
+          ><button onclick="account(true)">Staff sign in</button>
+        </div>
+        <div id="policies"></div>
+      </div>
+    </footer>
+    <dialog aria-label="Rental portal">
+      <button
+        id="close"
+        aria-label="Close"
+        onclick="this.closest('dialog').close()"
+      >
+        ×
+      </button>
+      <div id="content"></div>
+      <p role="alert" id="error"></p>
+    </dialog>
+    <div id="snow"></div>
+  </body>
+</html>
