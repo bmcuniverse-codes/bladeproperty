@@ -1,24 +1,16 @@
-# PropertyHub · Node.js 24
+# Property Spot · Update your existing site
 
-Open a terminal in this folder.
+1. In your existing Supabase SQL Editor, run only `supabase/migrations/20261225000000_property_spot.sql`. It includes the 20 MB document update. Keep your existing `SSN_KEY` and project.
+2. Under **Edge Functions → Secrets**, set `SMTP_HOST` to your working cPanel outgoing server, `SMTP_USER` to the full mailbox address, `SMTP_PASS` to its password and `MAIL_FROM` to `Property Spot <your actual mailbox address>`. Use TLS port 465. Auth’s SMTP settings stay separate. Keep `SITE_ORIGIN` at `https://rentsforusa.vercel.app` for now.
+3. Under **Authentication → Emails**, set the sender name to Property Spot. Replace Confirm signup and Magic Link with the matching HTML in `emails/`. Update their subjects too.
+4. Open this folder in a terminal with Node.js 24. Select your existing Vercel project when prompted.
 
 ```sh
 npm ci
-npm run dev
+npm run backend
+npm run deploy
 ```
 
-Open http://127.0.0.1:3000. Stop with Ctrl+C.
+Check `/admin` with your staff account and authenticator. Test signup, camera and receipt with a new email and fictional documents. Failed emails retry on the next applicant sign-in after two minutes.
 
-## Launch
-
-1. Create a fresh Supabase project. Run the SQL file in `supabase/migrations/` once in SQL Editor.
-2. Put the project URL and **publishable** key in `supabase-public.json`. Run `npm run deploy` and sign in to Vercel. Keep the project root at `./`.
-3. In Supabase Auth, set the Site URL to your production domain. Enable email signup, SMTP and authenticator MFA. Include `{{ .Token }}` in both signup and magic link emails.
-4. In Supabase Edge Function secrets, set `SITE_ORIGIN` (same URL, no trailing slash), `SSN_KEY` (generate once with `npm run key` and back up privately), `RESEND_API_KEY`, `MAIL_FROM` and optionally `STRIPE_SECRET_KEY`. Run `npm run backend`.
-5. Create a confirmed Auth user. Replace the UUID below and run in SQL Editor.
-
-```sql
-insert into public.rental_staff(id) values ('YOUR_AUTH_USER_UUID');
-```
-
-On Vercel, use **Staff sign in** in the footer. Save contact details, check access and uploads with fictional data, then enable **Accept applications** in Site settings.
+Once Vercel serves `https://propertyspot.us`, change both `SITE_ORIGIN` and the Supabase Auth Site URL to that exact address.

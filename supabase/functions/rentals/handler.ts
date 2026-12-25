@@ -1,3 +1,10 @@
+import {
+  mailConfigError,
+  send,
+  receiptTemplate,
+  signupMessage,
+} from "./mail.ts";
+import { documentType, maxDocumentSize } from "./documents.js";
 import defaults from "./fields.json" with { type: "json" };
 import {
   validFields,
@@ -10,7 +17,8 @@ const secret = () => Deno.env.get("SSN_KEY") || "";
 import { createClient } from "npm:@supabase/supabase-js@2.119.0";
 import Stripe from "npm:stripe@17.7.0";
 const env = (n: string) => Deno.env.get(n) || "";
-const site = env("SITE_ORIGIN");
+// A browser Origin never ends with a slash. Keep exact matching after normalization.
+const site = env("SITE_ORIGIN").trim().replace(/\/+$/, "");
 const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), {
   auth: { persistSession: false, autoRefreshToken: false },
 });
@@ -24,26 +32,64 @@ const ok = (v: any) => {
   return v.data;
 };
 const table = () => db.from("applications");
-async function send(
-  to: string,
-  subject: string,
-  template: string,
-  status = "",
+// Claim only pending events for this authenticated user. No addresses or files in the queue.
+async function deliverPending(
+  uid: string,
+  email: string,
+  org: string,
+  welcome: string,
+  eventId?: string,
 ) {
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: "Bearer " + env("RESEND_API_KEY"),
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      from: env("MAIL_FROM"),
-      to: [to],
-      subject,
-      text: template.replaceAll("{url}", site).replaceAll("{status}", status),
-    }),
-  });
-  return res.ok;
+  try {
+    const now = new Date().toISOString();
+    let query = db
+      .from("spot_mail")
+      .update({ retry_at: new Date(Date.now() + 120000).toISOString() })
+      .eq("owner", uid)
+      .is("sent_at", null)
+      .lte("retry_at", now);
+    if (eventId) query = query.eq("event_id", eventId).eq("kind", "receipt");
+    const events = ok(await query.select("kind,event_id"));
+    let pending = false;
+    for (const event of events) {
+      const receipt = event.kind === "receipt";
+      const fault = await send(
+        email,
+        receipt ? "Rental application received" : "Welcome to " + org,
+        receipt ? receiptTemplate : signupMessage(welcome),
+        org,
+        site,
+      );
+      if (fault) {
+        pending = true;
+        continue;
+      }
+      ok(
+        await db
+          .from("spot_mail")
+          .update({ sent_at: new Date().toISOString() })
+          .eq("kind", event.kind)
+          .eq("event_id", event.event_id),
+      );
+    }
+    return pending || (!!eventId && !events.length);
+  } catch {
+    console.error("Notification queue unavailable");
+    return true;
+  }
+}
+function rebrand(value: any): any {
+  if (typeof value === "string")
+    return value.replace(
+      /(?<![\w@/])property\s*hub(?!\w|\.[a-z]{2,}\b|@)/gi,
+      "Property Spot",
+    );
+  if (Array.isArray(value)) return value.map(rebrand);
+  if (value && typeof value === "object")
+    return Object.fromEntries(
+      Object.entries(value).map(([k, v]) => [k, rebrand(v)]),
+    );
+  return value;
 }
 export async function handle(req: Request) {
   const headers = {
@@ -73,6 +119,12 @@ export async function handle(req: Request) {
       open: false,
       version: "initial",
       ...stored,
+      organization: rebrand(stored.organization || "Property Spot"),
+      ...Object.fromEntries(
+        ["faq", "content", "policies", "welcome", "update"]
+          .filter((k) => k in stored)
+          .map((k) => [k, rebrand(stored[k])]),
+      ),
     };
     const { methods = {}, welcome, update, ...pub } = settings;
     if (
@@ -88,7 +140,11 @@ export async function handle(req: Request) {
     } = await db.auth.getUser(
       (req.headers.get("authorization") || "").replace(/^Bearer /, ""),
     );
-    if (error || !user?.email_confirmed_at) return deny();
+    if (error || !user?.email_confirmed_at)
+      return out({
+        code: "session",
+        error: "Your sign-in could not be verified. Please sign in again.",
+      });
     const uid = user.id;
     const jwt = (req.headers.get("authorization") || "").replace(
       /^Bearer /,
@@ -101,39 +157,65 @@ export async function handle(req: Request) {
           .from("rental_audit")
           .insert({ actor: uid, action, application: id }),
       );
+    if (b.action === "notifications")
+      return out({
+        emailQueued: await deliverPending(
+          uid,
+          user.email!,
+          settings.organization,
+          welcome,
+        ),
+      });
+    if (b.action === "upload" || b.action === "submit") {
+      if (!pub.open)
+        return out({
+          code: "closed",
+          error: "Applications are currently closed. Contact the leasing team.",
+        });
+      if (b.version !== settings.version)
+        return out({
+          code: "changed",
+          error:
+            "Application settings changed. Please review the updated form.",
+        });
+    }
     if (b.action === "upload") {
       if (
-        !pub.open ||
-        b.version !== settings.version ||
         ![0, 1].includes(b.index) ||
-        !/^([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/.test(
+        typeof b.id !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(
           b.id,
         )
       )
-        return deny();
+        return out({
+          error:
+            "This application reference is invalid. Please start a new application.",
+        });
       const recent = await db
         .from("rental_audit")
         .select("id", { count: "exact", head: true })
         .eq("actor", uid)
         .eq("action", "upload")
         .gte("created_at", new Date(Date.now() - 3600000).toISOString());
-      if (recent.error || (recent.count || 0) >= 12)
+      if (recent.error)
+        return out({
+          error: "Could not check the upload limit. Try again shortly.",
+        });
+      if ((recent.count || 0) >= 12)
         return out({ error: "Upload limit reached. Try again in an hour." });
       await audit("upload", b.id);
       const path = uid + "/" + b.id + "/" + b.index;
-      const { token } = ok(
-        await db.storage
-          .from("evidence")
-          .createSignedUploadUrl(path, { upsert: false }),
-      );
-      return out({ token, path });
-    }
-    if (b.action === "submit") {
-      if (!pub.open || b.version !== settings.version)
+      const signed = await db.storage
+        .from("evidence")
+        .createSignedUploadUrl(path, { upsert: false });
+      if (signed.error || !signed.data?.token)
         return out({
           error:
-            "The application settings have changed. Refresh and start again.",
+            "Private storage is unavailable. Please contact the leasing team.",
         });
+      return out({ token: signed.data.token, path });
+    }
+    if (b.action === "submit") {
       const data = normalize(b, settings.fields, user.email!);
       if (!data)
         return out({
@@ -146,22 +228,30 @@ export async function handle(req: Request) {
             .from("evidence")
             .download(uid + "/" + b.id + "/" + j),
         );
-        const bytes = new Uint8Array(await file.slice(0, 8).arrayBuffer());
-        const magic: Record<string, number[]> = {
-          "application/pdf": [37, 80, 68, 70, 45],
-          "image/jpeg": [255, 216, 255],
-          "image/png": [137, 80, 78, 71, 13, 10, 26, 10],
-        };
+        const detected = documentType(
+          new Uint8Array(await file.slice(0, 1024).arrayBuffer()),
+        );
         if (
           !file.size ||
-          file.size > 8388608 ||
-          !magic[file.type]?.every((v, i) => bytes[i] === v)
+          file.size > maxDocumentSize ||
+          !detected ||
+          detected !== file.type.split(";")[0].toLowerCase()
         )
           return out({
             error:
-              "An uploaded file has an invalid format. Start again with a valid PDF, JPEG or PNG.",
+              "Your " +
+              (j === 0 ? "photo ID" : "statement") +
+              " could not be verified. Use a valid PDF or supported image up to 20 MB.",
           });
       }
+      if (!["motion", "manual"].includes(b.faceCheck))
+        return out({
+          error: "Complete the camera step or request staff review.",
+        });
+      data["Camera check"] =
+        b.faceCheck === "motion"
+          ? "Device reported the movement sequence complete. Verify ID manually."
+          : "Applicant requested staff identity verification.";
       data.acknowledgment =
         settings.content["Qualification notice"] +
         " " +
@@ -169,7 +259,14 @@ export async function handle(req: Request) {
       const ssn_box = b.ssn ? await protect(secret(), b.id, b.ssn) : null;
       ok(await table().insert({ owner: uid, id: b.id, data, ssn_box }));
       await audit("submitted", b.id);
-      return out({ ok: true });
+      const emailQueued = await deliverPending(
+        uid,
+        user.email!,
+        settings.organization,
+        welcome,
+        b.id,
+      );
+      return out({ ok: true, emailQueued });
     }
     if (b.action === "mine") {
       let records = ok(
@@ -271,6 +368,7 @@ export async function handle(req: Request) {
         "admin",
         "settings",
         "invite",
+        "resendWelcome",
         "detail",
         "download",
         "ssn",
@@ -345,28 +443,46 @@ export async function handle(req: Request) {
         );
       return out({ version: n.version });
     }
-    if (b.action === "invite") {
-      const created = await db.auth.admin.createUser({
-        email: b.email,
-        email_confirm: false,
-      });
-      if (created.error)
+    if (b.action === "invite" || b.action === "resendWelcome") {
+      const problem = mailConfigError();
+      if (problem)
+        return out({ error: problem + " No account changes were made." });
+      const creating = b.action === "invite";
+      if (
+        !creating &&
+        !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(b.userId)
+      )
+        return out({ error: "Enter the user UUID from Supabase Auth." });
+      const account = creating
+        ? await db.auth.admin.createUser({
+            email: b.email,
+            email_confirm: false,
+            app_metadata: { created_by_leasing: true },
+          })
+        : await db.auth.admin.getUserById(b.userId);
+      const recipient = account.data.user?.email;
+      if (account.error || !recipient)
         return out({
-          error: "Could not create account. Check whether it already exists.",
+          error: creating
+            ? "Could not create the account. If it already exists, use Resend welcome email."
+            : "Account not found. Check the Auth user UUID.",
         });
-      return (await send(
-        b.email,
-        "Welcome to " + settings.organization + "",
-        (b.template || welcome).replaceAll(
-          "{organization}",
-          settings.organization,
-        ),
-      ))
-        ? out({ ok: true })
-        : out({
-            error:
-              "Account created but notification failed. Check mail delivery.",
-          });
+      const org = settings.organization || "Property Spot";
+      const fault = await send(
+        recipient,
+        "Welcome to " + org,
+        b.template || welcome || "Welcome to {organization}. Sign in at {url}.",
+        org,
+        site,
+      );
+      if (fault)
+        return out({
+          error:
+            (creating
+              ? "Account created. Use Resend welcome email after correcting the issue. "
+              : "") + fault,
+        });
+      return out({ ok: true });
     }
     const r = ok(await table().select("*").eq("id", b.id).single());
     if (b.action === "detail")
@@ -435,17 +551,15 @@ export async function handle(req: Request) {
       );
       if (b.status !== r.status) {
         const email = ok(await db.auth.admin.getUserById(r.owner)).user.email;
-        if (
-          !(await send(
-            email,
-            settings.organization + " background check update",
-            update || "Your review status is {status}. Visit {url}.",
-            b.status,
-          ))
-        )
-          return out({
-            error: "Review saved but email failed. Check mail delivery.",
-          });
+        const fault = await send(
+          email,
+          settings.organization + " background check update",
+          update || "Your review status is {status}. Visit {url}.",
+          settings.organization,
+          site,
+          b.status,
+        );
+        if (fault) return out({ error: "Review saved. " + fault });
       }
       return out({ ok: true });
     }

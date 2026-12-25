@@ -4,7 +4,7 @@ const { JSDOM } = require("jsdom"),
 const file = (x) => fs.readFileSync("../dist/" + x, "utf8");
 const w = new JSDOM(file("index.html"), {
   runScripts: "dangerously",
-  url: "https://example.org",
+  url: "https://example.org/admin",
 }).window;
 w.IntersectionObserver = class {
   observe() {}
@@ -44,6 +44,7 @@ const settings = {
 };
 let submitted,
   uploaded = 0,
+  tickets = 0,
   staff = false;
 const db = {
   auth: {
@@ -61,7 +62,12 @@ const db = {
   },
   storage: {
     from: () => ({
-      uploadToSignedUrl: async () => {
+      uploadToSignedUrl: async (path, token, blob) => {
+        assert.equal(
+          blob.type,
+          uploaded === 0 ? "image/heic" : "application/pdf",
+        );
+        if (uploaded === 1) assert.equal(blob.size, 20 * 1024 * 1024);
         uploaded++;
         return {};
       },
@@ -79,9 +85,16 @@ const db = {
         status: "Processing",
       };
       switch (b.action) {
+        case "notifications":
+          return { data: { ok: true } };
         case "public":
           return { data: { settings } };
         case "upload":
+          if (++tickets === 1) {
+            settings.version = "updated";
+            return { data: { code: "changed", error: "Changed" } };
+          }
+          assert.equal(b.version, "updated");
           return { data: { token: "scoped-token", path: "tenant/file" } };
         case "submit":
           submitted = b;
@@ -113,8 +126,8 @@ function submit() {
 }
 (async () => {
   if (process.argv.includes("--offline")) {
-    w.backend = {url:"",key:""};
-    w.eval(file("app.js"));
+    w.backend = { url: "", key: "" };
+    w.eval(file("camera.js") + "\n" + file("app.js"));
     w.account(true);
     assert(!$(".flow"));
     assert($("#content").textContent.includes("unavailable"));
@@ -124,7 +137,7 @@ function submit() {
   }
   w.backend = { url: "https://example.supabase.co", key: "public" };
   w.supabase = { createClient: () => db };
-  w.eval(file("app.js"));
+  w.eval(file("camera.js") + "\n" + file("app.js"));
   await tick();
   const a = $("#prefs input");
   a.value = "Ros";
@@ -144,7 +157,15 @@ function submit() {
       if (e.type === "file") {
         Object.defineProperty(e, "files", {
           value: [
-            new w.File(["%PDF-123"], "doc.pdf", { type: "application/pdf" }),
+            uploaded === 0
+              ? new w.File(["\x00\x00\x00\x18ftypheic0000"], "mobile.heic", {
+                  type: "image/heic",
+                })
+              : new w.File(
+                  ["%PDF-1.7", new Uint8Array(20 * 1024 * 1024 - 8)],
+                  "statement.pdf",
+                  { type: "application/octet-stream" },
+                ),
           ],
         });
         e.dispatchEvent(new w.Event("change"));
@@ -162,10 +183,16 @@ function submit() {
               tel: "8001234567",
             }[e.type] || "Test Person";
     }
+    if (i === 6) {
+      assert($(".flow .primary").disabled);
+      $(".manual").click();
+      assert(!$(".flow .primary").disabled);
+    }
     if (i === 5) assert.equal(all(".uploaded").length, 2);
     await submit();
     assert.equal($("#error").textContent, "");
   }
+  assert.equal(submitted.faceCheck, "manual");
   assert.equal(uploaded, 2);
   assert.equal(submitted.ssn, "123456789");
   assert(!Object.values(submitted.answers).includes(submitted.ssn));

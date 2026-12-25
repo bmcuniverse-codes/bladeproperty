@@ -1,5 +1,5 @@
 {
-  "name": "propertyhub-rentals",
+  "name": "propertyspot-rentals",
   "private": true,
   "version": "1.0.0",
   "engines": {
@@ -18,5 +18,8 @@
     "@electric-sql/pglite": "0.6.4",
     "jsdom": "31.3.0"
   },
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "@mediapipe/tasks-vision": "0.10.32"
+  }
 }

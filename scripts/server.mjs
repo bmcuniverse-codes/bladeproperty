@@ -5,6 +5,10 @@ import { assets } from "./build.mjs";
 const port = Number(process.env.PORT || 3000);
 const allowed = new Set([...assets, "config.js"]);
 const mime = {
+  ".mjs": "text/javascript",
+  ".task": "application/octet-stream",
+  ".wasm": "application/wasm",
+  ".svg": "image/svg+xml",
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
@@ -14,7 +18,7 @@ const mime = {
 };
 const server = createServer((req, res) => {
   const path = req.url.split("?")[0];
-  const name = path === "/" ? "index.html" : path.slice(1);
+  const name = path === "/" || path === "/admin" ? "index.html" : path.slice(1);
   if (!allowed.has(name) || !["HEAD", "GET"].includes(req.method))
     return res.writeHead(404).end();
   const body = readFileSync(new URL("../dist/" + name, import.meta.url));

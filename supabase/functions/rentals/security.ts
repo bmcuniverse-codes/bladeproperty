@@ -30,6 +30,7 @@ export function validFields(q: Question[]) {
       "email",
       "electronic signature",
       "acknowledgment",
+      "camera check",
       "__proto__",
       "constructor",
       "prototype",

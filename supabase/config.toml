@@ -1,4 +1,4 @@
-project_id = "propertyhub"
+project_id = "propertyspot"
 [functions.rentals]
 # Public settings are anonymous. The function authenticates protected actions.
 verify_jwt = false

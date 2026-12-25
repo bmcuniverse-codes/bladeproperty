@@ -57,7 +57,7 @@ const faq = [
   ],
   [
     "Which file formats can I upload?",
-    "Use PDF, JPEG or PNG files up to 8 MB each. Make sure names, dates and other required details are legible.",
+    "Use PDF, JPEG, PNG, HEIC, HEIF, WebP, GIF, TIFF, BMP, AVIF, JPEG XL or JPEG 2000. Maximum 20 MB per file. Make sure names, dates and other required details are legible.",
   ],
   [
     "What happens after I apply?",
@@ -133,7 +133,7 @@ const benefits = [
 let settings = {
   addresses: "",
   fields: [],
-  organization: "PropertyHub",
+  organization: "Property Spot",
   logo: "",
   contact: "",
   open: false,
@@ -185,6 +185,22 @@ let settings = {
     "Your background check is now {status}. Sign in at {url} for details.",
   methods: {},
 };
+const adminRoute = /^\/admin\/?$/.test(location.pathname);
+if (adminRoute) {
+  const launch = document.createElement("section");
+  launch.id = "staff-entry";
+  launch.innerHTML =
+    '<img width="54" src="/spot.svg" alt=""><h1>Staff portal</h1><p>Sign in with your work email and authenticator.</p><button id="staff-start" class="primary" disabled>Connecting…</button><a href="/">Return to Property Spot</a>';
+  document.body.insertBefore(launch, modal);
+}
+function launchStaff() {
+  if (!adminRoute) return;
+  document.title = "Property Spot · Staff portal";
+  const button = $("#staff-start");
+  button.disabled = false;
+  button.textContent = ready ? "Staff sign in" : "Retry connection";
+  button.onclick = () => (ready ? account(true) : location.reload());
+}
 const originalLogo = $(".logo").innerHTML;
 const imageUrl = (u) => (/^https:\/\/[^"<>\s()]+$/.test(u) ? u : "");
 const photo = (i) =>
@@ -217,7 +233,7 @@ function brand() {
   });
   document.title = organization + " — Rental application";
   $(".logo").innerHTML =
-    organization === "PropertyHub" && !logo
+    organization === "Property Spot" && !logo
       ? originalLogo
       : (imageUrl(logo) ? '<img alt="" src="' + esc(logo) + '">' : "") +
         esc(organization);
@@ -285,7 +301,12 @@ function render() {
         "<details><summary>" +
         esc(q) +
         "</summary><p>" +
-        esc(a) +
+        esc(
+          a.replace(
+            "Use PDF, JPEG or PNG files up to 8 MB each.",
+            "Use PDF, JPEG, PNG, HEIC, HEIF, WebP, GIF, TIFF, BMP, AVIF, JPEG XL or JPEG 2000. Maximum 20 MB per file.",
+          ),
+        ) +
         "</p></details>",
     )
     .join("");
@@ -301,6 +322,9 @@ function policy(i) {
     p + " Policy",
     "<p>" +
       esc(settings.policies[p]) +
+      (p === "Privacy"
+        ? "</p><p><strong>Camera check</strong></p><p>With your permission, your device analyzes facial movement during the final step. We do not receive or keep camera images, recordings or facial measurements. We record only whether your device reported completion or you requested a staff check. You can choose staff review without using your camera."
+        : "") +
       "</p><p>Property terms and applicable state and local law govern. " +
       (settings.contact
         ? "Contact " + esc(settings.contact) + " for help."
@@ -456,6 +480,7 @@ document.addEventListener("click", (e) => {
     $("#suggest").replaceChildren();
 });
 function show(title, html, over = settings.organization) {
+  spotCamera.stop();
   $("#error").textContent = "";
   $("#content").innerHTML =
     '<div class="over">' +
@@ -606,7 +631,7 @@ function step(i) {
     html += '<div class="fields">' + fields.map(question).join("") + "</div>";
   if (i === 5)
     html +=
-      "<p>Upload your ID and a recent account statement for review. Hide full account numbers and unrelated transactions. Use PDF, JPEG or PNG files up to 8 MB each. You won’t be able to reopen the files here.</p>" +
+      "<p>Upload your ID and a recent account statement for review. Hide full account numbers and unrelated transactions. Use PDF, JPEG, PNG, HEIC, HEIF, WebP, GIF, TIFF, BMP, AVIF, JPEG XL or JPEG 2000. Maximum 20 MB per file. You won’t be able to reopen the files here.</p>" +
       docNames
         .map(
           (n, j) =>
@@ -619,7 +644,7 @@ function step(i) {
               ? uploaded()
               : '<input type="file" required aria-label="' +
                 n +
-                '" accept="application/pdf,image/jpeg,image/png" onchange="upload(this,' +
+                '" accept="application/pdf,.pdf,image/*,.heic,.heif,.avif,.jxl,.jp2,.tif,.tiff" onchange="upload(this,' +
                 j +
                 ')">') +
             "</div></div>",
@@ -627,6 +652,7 @@ function step(i) {
         .join("");
   if (i === 6)
     html +=
+      '<section id="face-check" class="notice"></section>' +
       "<details><summary>Check your answers</summary>" +
       summary(values(pref)) +
       summary(
@@ -672,6 +698,7 @@ function step(i) {
     ),
     "Step " + (i + 1) + " of 7",
   );
+  if (i === 6) spotCamera.mount();
   const remember = (v) => {
     if (i < 5)
       for (const f of fields) data[f.id] = String(v[f.id] || "").trim();
@@ -691,7 +718,10 @@ function step(i) {
       data.name.trim().toLowerCase()
     )
       throw Error("Your signature must match your full legal name.");
-    await api("submit", {
+    if (!spotCamera.choice())
+      throw Error("Complete the camera check or request staff assistance.");
+    const receipt = await api("submit", {
+      faceCheck: spotCamera.choice(),
       id: draftId,
       answers: Object.fromEntries(
         settings.fields
@@ -707,10 +737,17 @@ function step(i) {
     data = {};
     files = {};
     draftId = null;
+    spotCamera.reset();
     pref.reset();
     show(
       "Application received",
-      "<p>Your application has been submitted for review.</p><button onclick='account()'>View my applications</button>",
+      "<p>We received your application. If you pass both the background check and the financial check, an agent will contact you about the next steps.</p>" +
+        (receipt.emailQueued
+          ? note(
+              "Your confirmation email is pending. You do not need to apply again.",
+            )
+          : "") +
+        "<button onclick='account()'>View my applications</button>",
     );
   });
 }
@@ -725,12 +762,30 @@ async function upload(input, j) {
   busy.textContent = "Uploading…";
   target.append(busy);
   try {
-    if (
-      !file.size ||
-      file.size > 8388608 ||
-      !["image/jpeg", "image/png", "application/pdf"].includes(file.type)
-    )
-      throw Error("Choose a PDF, JPEG or PNG up to 8 MB.");
+    if (!file.size)
+      throw Error(
+        "The selected file is empty. Save it to your device and select it again.",
+      );
+    if (file.size > maxDocumentSize)
+      throw Error("This file exceeds 20 MB. Choose a smaller file.");
+    const head = file.slice(0, 1024);
+    const buffer = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reader.onabort = () =>
+        reject(
+          Error(
+            "Unable to read this file. Download it to your device and try again.",
+          ),
+        );
+      reader.readAsArrayBuffer(head);
+    });
+    const type = documentType(new Uint8Array(buffer));
+    if (!type)
+      throw Error(
+        "Unsupported file. Save the document as PDF, JPEG or PNG and try again.",
+      );
+    const normalized = file.slice(0, file.size, type);
     const { token, path } = await api("upload", {
       id: draftId,
       index: j,
@@ -738,9 +793,26 @@ async function upload(input, j) {
     });
     const { error } = await db.storage
       .from("evidence")
-      .uploadToSignedUrl(path, token, file, { upsert: false });
-    if (error)
+      .uploadToSignedUrl(path, token, normalized, {
+        upsert: false,
+        cacheControl: "0",
+      });
+    if (error) {
+      const status = Number(error.statusCode || error.status);
+      if (
+        status === 413 ||
+        status === 415 ||
+        /mime|maximum allowed size/i.test(error.message)
+      )
+        throw Error(
+          "Storage rejected the size or format. Ask the leasing team to check the evidence bucket limits.",
+        );
+      if (status === 401 || status === 403)
+        throw Error(
+          "Storage permission expired. Select the file again for a new upload link.",
+        );
       throw Error("Upload failed. Check your connection and try again.");
+    }
     files[j] = true;
     target.innerHTML = uploaded();
     icons();
@@ -754,13 +826,14 @@ async function upload(input, j) {
   }
 }
 modal.addEventListener("close", () => {
+  spotCamera.stop();
   $("#content").replaceChildren();
   $("#error").textContent = "";
 });
 const methods = ["Stripe", "Cash App", "Bank transfer", "Crypto"],
   statuses = ["In review", "Processing", "Cleared", "Declined"],
   kinds = ["Application fee", "Rent", "Deposit"];
-async function api(action, payload = {}) {
+async function api(action, payload = {}, retry = true) {
   let { data: r, error } = await db.functions.invoke("rentals", {
     body: { action, ...payload },
   });
@@ -768,6 +841,40 @@ async function api(action, payload = {}) {
     throw Error(
       "Request failed. Check your connection, session and account permissions.",
     );
+  if (r.error && retry && ["upload", "submit"].includes(action)) {
+    if (r.code === "session") {
+      const refreshed = await db.auth.refreshSession();
+      if (
+        !refreshed.error &&
+        refreshed.data.session?.user.id === session?.user.id
+      ) {
+        session = refreshed.data.session;
+        return api(action, payload, false);
+      }
+    }
+    if (r.code === "changed") {
+      const { settings: latest } = await api("public");
+      if (!latest.open)
+        throw Error(
+          "Applications have closed. Please contact the leasing team.",
+        );
+      const requirements = (s) =>
+        JSON.stringify([
+          s.fields,
+          s.content?.Consent,
+          s.content?.["Qualification notice"],
+        ]);
+      const same =
+        requirements(settings) === requirements({ ...settings, ...latest });
+      settings = { ...settings, ...latest };
+      if (same)
+        return api(action, { ...payload, version: latest.version }, false);
+      step(0);
+      throw Error(
+        "The application requirements changed. Review your saved answers and confirm the updated terms.",
+      );
+    }
+  }
   if (r.error) throw Error(r.error);
   return r;
 }
@@ -779,11 +886,14 @@ if (live)
       settings = { ...settings, ...r.settings };
       ready = true;
       render();
-      if (new URLSearchParams(location.search).has("payment")) account();
+      if (!adminRoute && new URLSearchParams(location.search).has("payment"))
+        account();
     })
     .catch(() => {
       ready = false;
-    });
+    })
+    .finally(launchStaff);
+else launchStaff();
 async function staff() {
   const r = await api("staff");
   if (!r.authorized) throw Error("This account does not have staff access.");
@@ -874,6 +984,7 @@ function auth(next, admin = false) {
       });
       if (error) throw Error("Invalid or expired code.");
       session = r.session;
+      if (!admin) api("notifications").catch(() => {});
       resetIdle();
       $("#login").innerHTML = icon("user-round") + "Account";
       await next();
@@ -881,6 +992,7 @@ function auth(next, admin = false) {
   });
 }
 function account(admin = false) {
+  if (admin && !adminRoute) return;
   if (!ready) return unavailable(admin);
   let next = () => (admin ? staff() : dashboard());
   if (live && !session) return auth(next, admin);
@@ -1026,7 +1138,7 @@ async function manage(msg = "") {
     "Staff dashboard",
 
     (msg ? note(msg) : "") +
-      '<div class="actions"><button onclick="invite()">Create account</button><button onclick="configure()">Site settings</button><button onclick="editFields()">Application fields</button><button onclick="editContent()">Brand & content</button>' +
+      '<div class="actions"><button onclick="invite()">Create account</button><button onclick="invite(true)">Resend welcome email</button><button onclick="configure()">Site settings</button><button onclick="editFields()">Application fields</button><button onclick="editContent()">Brand & content</button>' +
       (live ? '<button onclick="logout()">Sign out</button>' : "") +
       "</div><h3>Application pipeline</h3>" +
       field("Filter", ["All", ...statuses]) +
@@ -1064,18 +1176,29 @@ async function manage(msg = "") {
 }
 const cancel =
   '<button type="button" onclick="account(true)">Back to admin</button>';
-function invite() {
+function invite(retry = false) {
   show(
-    "Create tenant account",
-
+    retry ? "Resend welcome email" : "Create tenant account",
     form(
-      field("Email", "email") + area("Welcome email", settings.welcome),
-      cancel + cta("Create account and email"),
+      (retry
+        ? note(
+            "Copy the user ID from Supabase Authentication → Users. The message will go to that account’s email address.",
+          ) + field("User UUID")
+        : field("Email", "email")) + area("Welcome email", settings.welcome),
+      cancel + cta(retry ? "Send welcome email" : "Create account and email"),
     ),
   );
   bind(async (v) => {
-    await api("invite", { email: v.Email, template: v["Welcome email"] });
-    await manage("Account created and notification requested.");
+    await api(retry ? "resendWelcome" : "invite", {
+      email: v.Email,
+      userId: v["User UUID"]?.trim(),
+      template: v["Welcome email"],
+    });
+    await manage(
+      retry
+        ? "The mail server accepted the welcome email."
+        : "Account created. The mail server accepted the welcome email.",
+    );
   });
 }
 function configure() {
@@ -1105,7 +1228,7 @@ function configure() {
         "</details><details><summary>Notification templates</summary>" +
         area("Account creation", settings.welcome) +
         area("Background update", settings.update) +
-        "<p>Use {url} for the site and {status} for the review stage.</p></details><details><summary>Policies</summary>" +
+        "<p>Use plain text or HTML. Supported tags include {{ .Email }}, {{ .SiteURL }}, {organization}, {url} and {status} for review updates.</p></details><details><summary>Policies</summary>" +
         Object.keys(policies)
           .map((k) => area(k, settings.policies[k]))
           .join("") +
@@ -1155,7 +1278,11 @@ async function review(i) {
   show(
     r.data["Full legal name"],
 
-    "<details><summary>Application details</summary>" +
+    note(
+      r.data["Camera check"] ||
+        "Submitted before camera checks were introduced.",
+    ) +
+      "<details><summary>Application details</summary>" +
       summary(r.data) +
       (r.hasSsn
         ? '<button onclick="revealSSN(' +

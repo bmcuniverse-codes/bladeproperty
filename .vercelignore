@@ -5,3 +5,4 @@ tests/
 .env*
 README.md
 *.log
+emails/
